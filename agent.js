@@ -1,6 +1,8 @@
 import readline from "readline";
 import { llmClient, MODEL } from "./llm.js";
 
+import { TOOLS } from "./tools.js";
+
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
@@ -10,8 +12,12 @@ async function runAgent(messages) {
   const response = await llmClient.chat.completions.create({
     messages: messages,
     model: MODEL,
+    tools: TOOLS,
   });
-  console.log(response.choices[0].message.content);
+  if (response.choices[0].message.content) {
+    console.log("Assitant", response.choices[0].message.content);
+  }
+  console.log("Tool calls", response.choices[0].message.tool_calls);
 }
 
 async function main() {
@@ -19,7 +25,7 @@ async function main() {
     {
       role: "system",
       content:
-        "you are helpful assistant, Genie. You answer questions and help with tasks",
+        "You are a helpful computer assistant, Genie. you can answer questions and help with the task to perform actions on the computer",
     },
   ];
 
