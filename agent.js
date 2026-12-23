@@ -2,6 +2,8 @@ import readline from "readline";
 import { llmClient, MODEL } from "./llm.js";
 
 import { TOOLS } from "./tools.js";
+import { json } from "stream/consumers";
+import { log } from "console";
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -17,7 +19,16 @@ async function runAgent(messages) {
   if (response.choices[0].message.content) {
     console.log("Assitant", response.choices[0].message.content);
   }
-  console.log("Tool calls", response.choices[0].message.tool_calls);
+  console.log("Tool calls", response.choices[0].message.tool_calls.length);
+  if (response.choices[0].message.tool_calls.length > 0) {
+    for (const toolCall of response.choices[0].message.tool_calls) {
+      const toolName = toolCall.function.name;
+      const toolArges = JSON.parse(toolCall.function.arugments);
+      const toolCalled = toolCall.id;
+
+      console.log("TOOL result:", toolResult);
+    }
+  }
 }
 
 async function main() {
