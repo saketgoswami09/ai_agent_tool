@@ -1,36 +1,55 @@
 import readline from "readline";
 import { llmClient, MODEL } from "./llm.js";
 
-import { TOOLS } from "./tools.js";
-import { json } from "stream/consumers";
-import { log } from "console";
+import { TOOLS, runTool } from "./tools.js";
 
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
 });
 
+// run the agent in a loop until the user exits
 async function runAgent(messages) {
-  const response = await llmClient.chat.completions.create({
-    messages: messages,
-    model: MODEL,
-    tools: TOOLS,
-  });
-  if (response.choices[0].message.content) {
-    console.log("Assitant", response.choices[0].message.content);
-  }
-  console.log("Tool calls", response.choices[0].message.tool_calls.length);
-  if (response.choices[0].message.tool_calls.length > 0) {
-    for (const toolCall of response.choices[0].message.tool_calls) {
-      const toolName = toolCall.function.name;
-      const toolArges = JSON.parse(toolCall.function.arugments);
-      const toolCalled = toolCall.id;
+  while (true) {
+    const response = await llmClient.chat.completions.create({
+      messages: messages,
+      model: MODEL,
+      tools: TOOLS,
+    });
+    const message = response.choices[0].message;
+    messages.push(message);
+    if (message.content) {
+      console.log("Assistant", message.content);
+    }
+    const toolCalls = message.tool_calls ?? [];
+    console.log("Tool calls", toolCalls.length);
+    if (toolCalls.length === 0) return;
+    {
+      for (const toolCall of toolCalls) {
+        const toolName = toolCall.function.name;
+        console.log("Tool call:", toolName);
 
-      console.log("TOOL result:", toolResult);
+        const toolCalled = toolCall.id;
+        let toolResponse;
+        try {
+          const toolArgs = JSON.parse(toolCall.function.arguments);
+          toolResponse = await runTool(toolName, toolArgs);
+        } catch (error) {
+          toolResponse = { status: "error", message: error.message };
+        }
+        messages.push({
+          role: "tool",
+          content: JSON.stringify(toolResponse),
+          name: toolName,
+          tool_call_id: toolCalled,
+        });
+        console.log("TOOL result:", toolResponse);
+      }
     }
   }
 }
 
+// function to run the agent and handle user input
 async function main() {
   const messages = [
     {
@@ -45,8 +64,13 @@ async function main() {
       role: "user",
       content: userIpnut,
     });
-    await runAgent(messages);
-    rl.close();
+    try {
+      await runAgent(messages);
+    } catch (error) {
+      console.error("Agent error:", error.message);
+    } finally {
+      rl.close();
+    }
   });
 }
 

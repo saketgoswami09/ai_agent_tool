@@ -1,4 +1,8 @@
 import os from "os";
+import { exec } from "node:child_process"; 
+import { promisify } from "node:util";
+
+const execAsync = promisify(exec);
 export const TOOLS = [
   {
     type: "function",
@@ -19,16 +23,17 @@ export const TOOLS = [
 ];
 
 async function runCommands(command) {
-  return await new Promise((resolve, reject) => {
-    const exec = require("child_process").exec;
-    exec(command, (error, stdout, stderr) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolve(stdout + stderr);
-    });
-  });
+  try {
+    const { stdout, stderr } = await execAsync(command);
+    return {
+      status: "success",
+      stdout: stdout,
+      stderr: stderr,
+    };
+  } catch (error) {
+    console.error("Error running command:", error);
+    throw error;
+  }
 }
 
 export async function runTool(toolName, toolArges) {
